@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trading Journal — MT4/MT5</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #0e0f11;
+    --bg2: #16181c;
+    --bg3: #1e2026;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #f0f0f0;
+    --muted: #6b7280;
+    --muted2: #9ca3af;
+    --green: #22c55e;
+    --green-dim: rgba(34,197,94,0.12);
+    --red: #ef4444;
+    --red-dim: rgba(239,68,68,0.12);
+    --blue: #3b82f6;
+    --blue-dim: rgba(59,130,246,0.12);
+    --amber: #f59e0b;
+    --amber-dim: rgba(245,158,11,0.12);
+    --accent: #22c55e;
+    --font: 'Sora', sans-serif;
+    --mono: 'DM Mono', monospace;
+    --radius: 10px;
+    --radius-lg: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; }
+
+  /* LAYOUT */
+  .shell { display: flex; min-height: 100vh; }
+  .sidebar { width: 220px; background: var(--bg2); border-right: 1px solid var(--border); padding: 24px 16px; display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+  .main { flex: 1; padding: 32px 36px; overflow-y: auto; }
+
+  /* SIDEBAR */
+  .logo { font-size: 15px; font-weight: 600; letter-spacing: -0.3px; margin-bottom: 28px; display: flex; align-items: center; gap: 8px; }
+  .logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; color: var(--muted2); transition: all 0.15s; border: none; background: none; width: 100%; text-align: left; }
+  .nav-item:hover { background: var(--bg3); color: var(--text); }
+  .nav-item.active { background: var(--green-dim); color: var(--green); font-weight: 500; }
+  .nav-icon { font-size: 16px; width: 18px; text-align: center; }
+  .sidebar-footer { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border); }
+  .mt-badge { font-size: 11px; color: var(--muted); background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; display: flex; align-items: center; gap: 6px; }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* HEADER */
+  .page-header { margin-bottom: 28px; }
+  .page-header h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.5px; }
+  .page-header p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+  /* METRIC CARDS */
+  .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 28px; }
+  .metric-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px 20px; position: relative; overflow: hidden; }
+  .metric-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+  .metric-card.green::before { background: linear-gradient(90deg, var(--green), transparent); }
+  .metric-card.red::before { background: linear-gradient(90deg, var(--red), transparent); }
+  .metric-card.blue::before { background: linear-gradient(90deg, var(--blue), transparent); }
+  .metric-card.amber::before { background: linear-gradient(90deg, var(--amber), transparent); }
+  .metric-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; }
+  .metric-value { font-size: 26px; font-weight: 600; font-family: var(--mono); letter-spacing: -0.5px; }
+  .metric-value.green { color: var(--green); }
+  .metric-value.red { color: var(--red); }
+  .metric-value.blue { color: var(--blue); }
+  .metric-value.amber { color: var(--amber); }
+  .metric-sub { font-size: 11px; color: var(--muted); margin-top: 6px; }
+
+  /* GRID 2-COL */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .grid3 { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; margin-bottom: 14px; }
+
+  /* CARDS */
+  .card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 22px 24px; }
+  .card-title { font-size: 13px; font-weight: 500; color: var(--muted2); margin-bottom: 18px; display: flex; align-items: center; gap: 8px; }
+  .card-title-icon { font-size: 14px; }
+
+  /* CHART */
+  .chart-wrap { position: relative; width: 100%; }
+
+  /* TABLE */
+  .trade-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .trade-table thead th { text-align: left; font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); padding: 0 12px 12px; border-bottom: 1px solid var(--border); }
+  .trade-table tbody td { padding: 13px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .trade-table tbody tr:last-child td { border-bottom: none; }
+  .trade-table tbody tr { transition: background 0.1s; }
+  .trade-table tbody tr:hover { background: var(--bg3); }
+
+  /* BADGES */
+  .badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 500; font-family: var(--mono); }
+  .badge-buy { background: var(--green-dim); color: var(--green); border: 1px solid rgba(34,197,94,0.2); }
+  .badge-sell { background: var(--red-dim); color: var(--red); border: 1px solid rgba(239,68,68,0.2); }
+  .badge-win { background: var(--green-dim); color: var(--green); }
+  .badge-loss { background: var(--red-dim); color: var(--red); }
+  .badge-be { background: var(--amber-dim); color: var(--amber); }
+
+  /* PNL */
+  .pnl-pos { color: var(--green); font-family: var(--mono); font-weight: 500; }
+  .pnl-neg { color: var(--red); font-family: var(--mono); font-weight: 500; }
+  .mono { font-family: var(--mono); font-size: 12px; color: var(--muted2); }
+
+  /* BUTTONS */
+  .btn-primary { display: inline-flex; align-items: center; gap: 7px; padding: 9px 18px; background: var(--green); color: #0a0a0a; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: var(--font); transition: opacity 0.15s; }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-ghost { display: inline-flex; align-items: center; gap: 7px; padding: 8px 16px; background: var(--bg3); color: var(--muted2); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; cursor: pointer; font-family: var(--font); transition: all 0.15s; }
+  .btn-ghost:hover { border-color: var(--border2); color: var(--text); }
+
+  /* MODAL */
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); z-index: 50; align-items: center; justify-content: center; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--bg2); border: 1px solid var(--border2); border-radius: var(--radius-lg); padding: 28px; width: 480px; max-width: 95vw; max-height: 90vh; overflow-y: auto; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+  .modal-header h2 { font-size: 16px; font-weight: 600; }
+  .close-btn { background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; color: var(--muted); cursor: pointer; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group.full { grid-column: span 2; }
+  .form-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .form-input { background: var(--bg3); border: 1px solid var(--border2); border-radius: 8px; color: var(--text); font-size: 13px; padding: 10px 12px; font-family: var(--mono); outline: none; transition: border 0.15s; }
+  .form-input:focus { border-color: var(--green); }
+  .form-input option { background: var(--bg2); }
+  .btn-save { width: 100%; padding: 12px; background: var(--green); color: #0a0a0a; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 8px; font-family: var(--font); transition: opacity 0.15s; }
+  .btn-save:hover { opacity: 0.85; }
+
+  /* STATS BAR */
+  .stat-bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .stat-bar-label { font-size: 12px; color: var(--muted2); width: 80px; flex-shrink: 0; }
+  .stat-bar-track { flex: 1; height: 6px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+  .stat-bar-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+  .stat-bar-val { font-size: 12px; font-family: var(--mono); color: var(--muted2); width: 40px; text-align: right; }
+
+  /* EMOTION */
+  .emotion-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .emotion-btn { background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 8px 4px; text-align: center; cursor: pointer; font-size: 18px; transition: all 0.15s; }
+  .emotion-btn:hover, .emotion-btn.selected { border-color: var(--green); background: var(--green-dim); }
+  .emotion-label { font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+  /* SECTION TABS */
+  .section-tabs { display: flex; gap: 2px; background: var(--bg3); border-radius: 8px; padding: 3px; margin-bottom: 20px; width: fit-content; }
+  .stab { padding: 6px 16px; border-radius: 6px; font-size: 12px; cursor: pointer; border: none; background: none; color: var(--muted); font-family: var(--font); transition: all 0.15s; }
+  .stab.active { background: var(--bg2); color: var(--text); font-weight: 500; }
+
+  /* PAGE SECTIONS */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--green); color: #0a0a0a; padding: 12px 20px; border-radius: 10px; font-size: 13px; font-weight: 500; z-index: 100; transform: translateY(80px); opacity: 0; transition: all 0.3s; }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* HEADER ROW */
+  .header-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+  
+  /* WINRATE DONUT */
+  .donut-wrap { display: flex; align-items: center; gap: 20px; }
+  .donut-stats { display: flex; flex-direction: column; gap: 8px; }
+  .donut-stat { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .donut-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  /* SESSION TAG */
+  .session-tag { font-size: 10px; padding: 2px 7px; border-radius: 4px; background: var(--blue-dim); color: var(--blue); font-family: var(--mono); }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    .metrics-grid { grid-template-columns: repeat(2,1fr); }
+    .grid2, .grid3 { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .main { padding: 20px 16px; }
+  }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  /* MT4 INFO BOX */
+  .info-box { background: var(--blue-dim); border: 1px solid rgba(59,130,246,0.2); border-radius: var(--radius); padding: 14px 16px; font-size: 12px; color: #93c5fd; line-height: 1.7; margin-bottom: 20px; }
+  .info-box strong { color: var(--blue); }
+  code { font-family: var(--mono); background: var(--bg3); padding: 1px 6px; border-radius: 4px; font-size: 11px; }
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-dot"></div>
+      TJ Pro
+    </div>
+    <button class="nav-item active" onclick="showPage('dashboard', this)">
+      <span class="nav-icon">◈</span> Dashboard
+    </button>
+    <button class="nav-item" onclick="showPage('jurnal', this)">
+      <span class="nav-icon">≡</span> Jurnal Trade
+    </button>
+    <button class="nav-item" onclick="showPage('statistik', this)">
+      <span class="nav-icon">◎</span> Statistik
+    </button>
+    <button class="nav-item" onclick="showPage('panduan', this)">
+      <span class="nav-icon">⊕</span> Panduan MT4
+    </button>
+    <div class="sidebar-footer">
+      <div class="mt-badge">
+        <div class="live-dot"></div>
+        MT4/MT5 Ready
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- ========== DASHBOARD ========== -->
+    <div id="page-dashboard" class="page active">
+      <div class="header-row">
+        <div class="page-header" style="margin-bottom:0">
+          <h1>Dashboard</h1>
+          <p id="today-date">Memuat tanggal...</p>
+        </div>
+        <button class="btn-primary" onclick="openModal()">＋ Catat Trade</button>
+      </div>
+
+      <div class="metrics-grid" id="metrics-grid">
+        <div class="metric-card green">
+          <div class="metric-label">Total P&L</div>
+          <div class="metric-value green" id="m-pnl">$0.00</div>
+          <div class="metric-sub" id="m-pnl-sub">0 trade tercatat</div>
+        </div>
+        <div class="metric-card blue">
+          <div class="metric-label">Win Rate</div>
+          <div class="metric-value blue" id="m-wr">0%</div>
+          <div class="metric-sub" id="m-wr-sub">0W / 0L</div>
+        </div>
+        <div class="metric-card amber">
+          <div class="metric-label">Profit Factor</div>
+          <div class="metric-value amber" id="m-pf">0.00</div>
+          <div class="metric-sub">Gross profit / gross loss</div>
+        </div>
+        <div class="metric-card red">
+          <div class="metric-label">Max Drawdown</div>
+          <div class="metric-value red" id="m-dd">$0.00</div>
+          <div class="metric-sub">Kerugian terbesar beruntun</div>
+        </div>
+      </div>
+
+      <div class="grid3">
+        <div class="card">
+          <div class="card-title"><span class="card-title-icon">◈</span> Kurva Ekuitas (P&L Kumulatif)</div>
+          <div class="chart-wrap" style="height:180px">
+            <canvas id="equity-chart" role="img" aria-label="Grafik kurva ekuitas kumulatif trading">Kurva ekuitas berdasarkan trade yang dicatat.</canvas>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="card-title-icon">◎</span> Win / Loss</div>
+          <div class="donut-wrap" style="margin-top:8px">
+            <div style="position:relative;width:100px;height:100px;flex-shrink:0">
+              <canvas id="donut-chart" role="img" aria-label="Donut chart win loss ratio">Win vs Loss ratio.</canvas>
+            </div>
+            <div class="donut-stats" id="donut-stats">
+              <div class="donut-stat"><div class="donut-dot" style="background:var(--green)"></div><span style="color:var(--muted2);font-size:12px">Win: <strong id="d-win">0</strong></span></div>
+              <div class="donut-stat"><div class="donut-dot" style="background:var(--red)"></div><span style="color:var(--muted2);font-size:12px">Loss: <strong id="d-loss">0</strong></span></div>
+              <div class="donut-stat"><div class="donut-dot" style="background:var(--amber)"></div><span style="color:var(--muted2);font-size:12px">BE: <strong id="d-be">0</strong></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-title"><span class="card-title-icon">◈</span> P&L per Sesi</div>
+          <div class="chart-wrap" style="height:160px">
+            <canvas id="session-chart" role="img" aria-label="P&L per sesi trading">P&L berdasarkan sesi trading.</canvas>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="card-title-icon">≡</span> 5 Trade Terakhir</div>
+          <table class="trade-table">
+            <thead><tr><th>Pair</th><th>Arah</th><th>P&L</th><th>Hasil</th></tr></thead>
+            <tbody id="recent-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== JURNAL ========== -->
+    <div id="page-jurnal" class="page">
+      <div class="header-row">
+        <div class="page-header" style="margin-bottom:0">
+          <h1>Jurnal Trade</h1>
+          <p>Semua riwayat trade kamu</p>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn-ghost" onclick="exportCSV()">↓ Export CSV</button>
+          <button class="btn-primary" onclick="openModal()">＋ Catat Trade</button>
+        </div>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <table class="trade-table">
+          <thead><tr>
+            <th>Tanggal</th>
+            <th>Pair</th>
+            <th>Sesi</th>
+            <th>Arah</th>
+            <th>Entry</th>
+            <th>Exit</th>
+            <th>SL</th>
+            <th>TP</th>
+            <th>Lot</th>
+            <th>P&L</th>
+            <th>Emosi</th>
+            <th>Catatan</th>
+          </tr></thead>
+          <tbody id="full-tbody"></tbody>
+        </table>
+        <div id="empty-state" style="text-align:center;padding:48px;color:var(--muted);font-size:13px;display:none">
+          <div style="font-size:32px;margin-bottom:12px">📋</div>
+          Belum ada trade tercatat.<br>Klik <strong style="color:var(--text)">＋ Catat Trade</strong> untuk mulai.
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== STATISTIK ========== -->
+    <div id="page-statistik" class="page">
+      <div class="page-header">
+        <h1>Statistik</h1>
+        <p>Analisis mendalam performa trading kamu</p>
+      </div>
+
+      <div class="grid2" style="margin-bottom:14px">
+        <div class="card">
+          <div class="card-title">📊 Statistik Utama</div>
+          <div style="display:flex;flex-direction:column;gap:12px" id="main-stats"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">🎯 Pair Terbaik</div>
+          <div id="pair-stats"></div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-title">📅 P&L per Hari</div>
+          <div class="chart-wrap" style="height:200px">
+            <canvas id="day-chart" role="img" aria-label="P&L per hari dalam seminggu">P&L per hari dalam seminggu.</canvas>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">🕐 P&L per Jam</div>
+          <div class="chart-wrap" style="height:200px">
+            <canvas id="hour-chart" role="img" aria-label="P&L per jam trading">P&L per jam entry trade.</canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== PANDUAN MT4 ========== -->
+    <div id="page-panduan" class="page">
+      <div class="page-header">
+        <h1>Panduan Integrasi MT4/MT5</h1>
+        <p>Cara export trade history dari MetaTrader ke aplikasi ini</p>
+      </div>
+
+      <div class="info-box">
+        <strong>💡 Cara termudah untuk pemula:</strong> Export trade history dari MT4/MT5 dalam format CSV, lalu import ke aplikasi ini. Tidak perlu coding sama sekali!
+      </div>
+
+      <div class="card" style="margin-bottom:14px">
+        <div class="card-title">📤 Export dari MT4/MT5 (Manual)</div>
+        <ol style="font-size:13px;color:var(--muted2);line-height:2;padding-left:18px">
+          <li>Buka MetaTrader 4 atau 5</li>
+          <li>Klik menu <strong style="color:var(--text)">View → Terminal</strong> (atau tekan <code>Ctrl+T</code>)</li>
+          <li>Klik tab <strong style="color:var(--text)">"Account History"</strong></li>
+          <li>Klik kanan di area history → pilih <strong style="color:var(--text)">"Save as Report"</strong></li>
+          <li>Pilih format <code>.csv</code> → simpan file</li>
+          <li>Import file CSV tersebut ke halaman Jurnal di sini</li>
+        </ol>
+        <div style="margin-top:16px">
+          <label class="btn-ghost" style="cursor:pointer">
+            📂 Import CSV MT4
+            <input type="file" accept=".csv" onchange="importCSV(event)" style="display:none">
+          </label>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px">
+        <div class="card-title">🤖 Auto-sync dengan EA (Expert Advisor)</div>
+        <div class="info-box" style="margin-bottom:14px">
+          <strong>Untuk yang ingin otomatis:</strong> Pasang EA di MT4/MT5 yang akan otomatis mencatat setiap trade selesai. Butuh sedikit setup tapi setelah itu berjalan otomatis.
+        </div>
+        <div style="font-size:13px;color:var(--muted2);line-height:2">
+          <p><strong style="color:var(--text)">Langkah setup EA:</strong></p>
+          <ol style="padding-left:18px">
+            <li>Download EA template dari link di bawah</li>
+            <li>Buka MT4 → <strong style="color:var(--text)">File → Open Data Folder</strong></li>
+            <li>Masuk ke folder <code>MQL4/Experts/</code></li>
+            <li>Paste file EA di folder tersebut</li>
+            <li>Restart MT4 → drag EA ke chart mana saja</li>
+            <li>Set parameter Webhook URL = URL aplikasi kamu</li>
+          </ol>
+        </div>
+        <div style="margin-top:16px;padding:14px;background:var(--bg3);border-radius:8px;font-family:var(--mono);font-size:11px;color:var(--muted2);line-height:1.8">
+          <span style="color:var(--green)">// EA MQL4 — auto-log trade selesai</span><br>
+          <span style="color:var(--blue)">void</span> OnTrade() {<br>
+          &nbsp;&nbsp;<span style="color:var(--blue)">for</span>(<span style="color:var(--blue)">int</span> i = OrdersHistoryTotal()-1; i >= 0; i--) {<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--muted)">// baca ticket, profit, pair, dll</span><br>
+          &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--muted)">// kirim ke webhook / file CSV</span><br>
+          &nbsp;&nbsp;}<br>
+          }
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🌐 Deploy ke Vercel (Gratis)</div>
+        <ol style="font-size:13px;color:var(--muted2);line-height:2;padding-left:18px">
+          <li>Buat akun di <strong style="color:var(--blue)">vercel.com</strong> (gratis, pakai akun GitHub)</li>
+          <li>Buat akun di <strong style="color:var(--blue)">github.com</strong> → buat repository baru</li>
+          <li>Upload file <code>trading-journal.html</code> ini ke repository</li>
+          <li>Di Vercel → klik <strong style="color:var(--text)">"New Project"</strong> → connect ke GitHub</li>
+          <li>Pilih repository → klik <strong style="color:var(--text)">Deploy</strong></li>
+          <li>Selesai! Dapat URL seperti <code>namamu.vercel.app</code></li>
+        </ol>
+        <div style="margin-top:14px;padding:12px;background:var(--green-dim);border:1px solid rgba(34,197,94,0.2);border-radius:8px;font-size:12px;color:#86efac">
+          ✓ Gratis selamanya untuk personal use<br>
+          ✓ HTTPS otomatis<br>
+          ✓ Bisa diakses dari HP maupun laptop<br>
+          ✓ Update otomatis setiap upload file baru
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- MODAL INPUT TRADE -->
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Catat Trade Baru</h2>
+      <button class="close-btn" onclick="closeModal()">✕</button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label">Pair / Instrumen</label>
+        <select class="form-input" id="f-pair">
+          <option>EUR/USD</option><option>GBP/USD</option><option>USD/JPY</option>
+          <option>XAU/USD</option><option>USD/CHF</option><option>AUD/USD</option>
+          <option>NZD/USD</option><option>USD/CAD</option><option>GBP/JPY</option>
+          <option>EUR/JPY</option><option>BTC/USD</option><option>NAS100</option>
+          <option>US30</option><option>Lainnya</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Arah</label>
+        <select class="form-input" id="f-dir">
+          <option value="BUY">BUY</option>
+          <option value="SELL">SELL</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tanggal & Waktu</label>
+        <input class="form-input" type="datetime-local" id="f-date">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Sesi Trading</label>
+        <select class="form-input" id="f-session">
+          <option value="Asia">Asia (01:00–09:00)</option>
+          <option value="London">London (09:00–17:00)</option>
+          <option value="NY">New York (14:00–22:00)</option>
+          <option value="Overlap">Overlap London-NY</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Harga Entry</label>
+        <input class="form-input" type="number" id="f-entry" placeholder="1.08450" step="any">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Harga Exit</label>
+        <input class="form-input" type="number" id="f-exit" placeholder="1.09120" step="any">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Stop Loss</label>
+        <input class="form-input" type="number" id="f-sl" placeholder="1.07900" step="any">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Take Profit</label>
+        <input class="form-input" type="number" id="f-tp" placeholder="1.09500" step="any">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Lot Size</label>
+        <input class="form-input" type="number" id="f-lot" placeholder="0.10" step="0.01">
+      </div>
+      <div class="form-group">
+        <label class="form-label">P&L ($)</label>
+        <input class="form-input" type="number" id="f-pnl" placeholder="67.50" step="0.01">
+      </div>
+      <div class="form-group full">
+        <label class="form-label">Kondisi Emosi Saat Trade</label>
+        <div class="emotion-grid" id="emotion-grid">
+          <div class="emotion-btn" onclick="selectEmotion(this,'😌')" title="Tenang"><div>😌</div><div class="emotion-label">Tenang</div></div>
+          <div class="emotion-btn" onclick="selectEmotion(this,'😤')" title="Agresif"><div>😤</div><div class="emotion-label">Agresif</div></div>
+          <div class="emotion-btn" onclick="selectEmotion(this,'😰')" title="Takut"><div>😰</div><div class="emotion-label">Takut</div></div>
+          <div class="emotion-btn" onclick="selectEmotion(this,'🤑')" title="Serakah"><div>🤑</div><div class="emotion-label">Serakah</div></div>
+          <div class="emotion-btn" onclick="selectEmotion(this,'😐')" title="Netral"><div>😐</div><div class="emotion-label">Netral</div></div>
+        </div>
+      </div>
+      <div class="form-group full">
+        <label class="form-label">Alasan / Catatan Trade</label>
+        <input class="form-input" type="text" id="f-note" placeholder="Setup: breakout resistance H4, konfirmasi RSI, berita NFP...">
+      </div>
+    </div>
+    <button class="btn-save" onclick="saveTrade()">Simpan Trade</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ---- DATA ----
+let trades = JSON.parse(localStorage.getItem('tj_trades') || '[]');
+let selectedEmotion = '😐';
+let equityChart, donutChart, sessionChart, dayChart, hourChart;
+
+// ---- INIT ----
+function init() {
+  const now = new Date();
+  document.getElementById('today-date').textContent = now.toLocaleDateString('id-ID',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  const dtLocal = new Date(now.getTime() - now.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  document.getElementById('f-date').value = dtLocal;
+  renderAll();
+}
+
+// ---- SAVE TRADE ----
+function saveTrade() {
+  const pair = document.getElementById('f-pair').value;
+  const dir = document.getElementById('f-dir').value;
+  const date = document.getElementById('f-date').value;
+  const session = document.getElementById('f-session').value;
+  const entry = parseFloat(document.getElementById('f-entry').value) || 0;
+  const exit = parseFloat(document.getElementById('f-exit').value) || 0;
+  const sl = parseFloat(document.getElementById('f-sl').value) || 0;
+  const tp = parseFloat(document.getElementById('f-tp').value) || 0;
+  const lot = parseFloat(document.getElementById('f-lot').value) || 0;
+  const pnl = parseFloat(document.getElementById('f-pnl').value) || 0;
+  const note = document.getElementById('f-note').value || '-';
+
+  if (!date || !entry) { showToast('Isi minimal tanggal & harga entry!', true); return; }
+
+  const trade = { id: Date.now(), pair, dir, date, session, entry, exit, sl, tp, lot, pnl, note, emotion: selectedEmotion };
+  trades.unshift(trade);
+  localStorage.setItem('tj_trades', JSON.stringify(trades));
+  closeModal();
+  renderAll();
+  showToast('Trade berhasil disimpan! ✓');
+}
+
+// ---- RENDER ALL ----
+function renderAll() {
+  updateMetrics();
+  renderRecentTable();
+  renderFullTable();
+  renderCharts();
+  renderStats();
+}
+
+// ---- METRICS ----
+function updateMetrics() {
+  const t = trades;
+  const totalPnl = t.reduce((s, x) => s + x.pnl, 0);
+  const wins = t.filter(x => x.pnl > 0);
+  const losses = t.filter(x => x.pnl < 0);
+  const bes = t.filter(x => x.pnl === 0);
+  const winRate = t.length ? Math.round((wins.length / t.length) * 100) : 0;
+  const grossProfit = wins.reduce((s, x) => s + x.pnl, 0);
+  const grossLoss = Math.abs(losses.reduce((s, x) => s + x.pnl, 0));
+  const pf = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : grossProfit > 0 ? '∞' : '0.00';
+
+  // Max drawdown
+  let peak = 0, dd = 0, cum = 0;
+  [...t].reverse().forEach(x => {
+    cum += x.pnl;
+    if (cum > peak) peak = cum;
+    const drawdown = peak - cum;
+    if (drawdown > dd) dd = drawdown;
+  });
+
+  document.getElementById('m-pnl').textContent = (totalPnl >= 0 ? '+' : '') + '$' + totalPnl.toFixed(2);
+  document.getElementById('m-pnl').className = 'metric-value ' + (totalPnl >= 0 ? 'green' : 'red');
+  document.getElementById('m-pnl-sub').textContent = t.length + ' trade tercatat';
+  document.getElementById('m-wr').textContent = winRate + '%';
+  document.getElementById('m-wr-sub').textContent = wins.length + 'W / ' + losses.length + 'L';
+  document.getElementById('m-pf').textContent = pf;
+  document.getElementById('m-dd').textContent = '-$' + dd.toFixed(2);
+  document.getElementById('d-win').textContent = wins.length;
+  document.getElementById('d-loss').textContent = losses.length;
+  document.getElementById('d-be').textContent = bes.length;
+}
+
+// ---- RECENT TABLE ----
+function renderRecentTable() {
+  const tbody = document.getElementById('recent-tbody');
+  const recent = trades.slice(0, 5);
+  if (!recent.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px;font-size:12px">Belum ada trade</td></tr>'; return; }
+  tbody.innerHTML = recent.map(t => `
+    <tr>
+      <td style="font-weight:500;font-size:13px">${t.pair}</td>
+      <td><span class="badge badge-${t.dir.toLowerCase()}">${t.dir}</span></td>
+      <td class="${t.pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${t.pnl >= 0 ? '+' : ''}$${t.pnl.toFixed(2)}</td>
+      <td><span class="badge ${t.pnl > 0 ? 'badge-win' : t.pnl < 0 ? 'badge-loss' : 'badge-be'}">${t.pnl > 0 ? 'Win' : t.pnl < 0 ? 'Loss' : 'BE'}</span></td>
+    </tr>
+  `).join('');
+}
+
+// ---- FULL TABLE ----
+function renderFullTable() {
+  const tbody = document.getElementById('full-tbody');
+  const empty = document.getElementById('empty-state');
+  if (!trades.length) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  tbody.innerHTML = trades.map(t => `
+    <tr>
+      <td class="mono">${t.date ? t.date.replace('T',' ') : '-'}</td>
+      <td style="font-weight:500">${t.pair}</td>
+      <td><span class="session-tag">${t.session||'-'}</span></td>
+      <td><span class="badge badge-${t.dir.toLowerCase()}">${t.dir}</span></td>
+      <td class="mono">${t.entry||'-'}</td>
+      <td class="mono">${t.exit||'-'}</td>
+      <td class="mono" style="color:var(--red)">${t.sl||'-'}</td>
+      <td class="mono" style="color:var(--green)">${t.tp||'-'}</td>
+      <td class="mono">${t.lot||'-'}</td>
+      <td class="${t.pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${t.pnl >= 0 ? '+' : ''}$${t.pnl.toFixed(2)}</td>
+      <td style="font-size:16px">${t.emotion||'😐'}</td>
+      <td style="font-size:12px;color:var(--muted2);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${t.note}">${t.note||'-'}</td>
+    </tr>
+  `).join('');
+}
+
+// ---- CHARTS ----
+function renderCharts() {
+  const sorted = [...trades].reverse();
+
+  // EQUITY CURVE
+  let cum = 0;
+  const eqData = sorted.map(t => { cum += t.pnl; return parseFloat(cum.toFixed(2)); });
+  const eqLabels = sorted.map((t, i) => 'T' + (i + 1));
+  if (equityChart) equityChart.destroy();
+  const eqCtx = document.getElementById('equity-chart').getContext('2d');
+  equityChart = new Chart(eqCtx, {
+    type: 'line',
+    data: {
+      labels: eqLabels.length ? eqLabels : ['0'],
+      datasets: [{
+        data: eqData.length ? eqData : [0],
+        borderColor: '#22c55e',
+        backgroundColor: 'rgba(34,197,94,0.08)',
+        fill: true,
+        tension: 0.4,
+        pointRadius: eqData.length < 20 ? 3 : 0,
+        pointBackgroundColor: '#22c55e',
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => '$' + ctx.raw.toFixed(2) } } },
+      scales: {
+        x: { display: false },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6b7280', font: { size: 10 }, callback: v => '$' + v } }
+      }
+    }
+  });
+
+  // DONUT
+  const wins = trades.filter(t => t.pnl > 0).length;
+  const losses = trades.filter(t => t.pnl < 0).length;
+  const bes = trades.filter(t => t.pnl === 0).length;
+  if (donutChart) donutChart.destroy();
+  const dCtx = document.getElementById('donut-chart').getContext('2d');
+  donutChart = new Chart(dCtx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Win', 'Loss', 'BE'],
+      datasets: [{ data: [wins || 0, losses || 0, bes || 0], backgroundColor: ['#22c55e', '#ef4444', '#f59e0b'], borderWidth: 0, hoverOffset: 4 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, cutout: '70%' }
+  });
+
+  // SESSION CHART
+  const sessions = { Asia: 0, London: 0, NY: 0, Overlap: 0 };
+  trades.forEach(t => { if (t.session && sessions[t.session] !== undefined) sessions[t.session] += t.pnl; });
+  if (sessionChart) sessionChart.destroy();
+  const sCtx = document.getElementById('session-chart').getContext('2d');
+  sessionChart = new Chart(sCtx, {
+    type: 'bar',
+    data: {
+      labels: Object.keys(sessions),
+      datasets: [{
+        data: Object.values(sessions).map(v => parseFloat(v.toFixed(2))),
+        backgroundColor: Object.values(sessions).map(v => v >= 0 ? 'rgba(34,197,94,0.7)' : 'rgba(239,68,68,0.7)'),
+        borderRadius: 4, borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#6b7280', font: { size: 11 } } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6b7280', font: { size: 10 }, callback: v => '$' + v } }
+      }
+    }
+  });
+
+  // DAY OF WEEK CHART
+  const days = ['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
+  const dayPnl = [0,0,0,0,0,0,0];
+  trades.forEach(t => { if (t.date) { const d = new Date(t.date).getDay(); const idx = d === 0 ? 6 : d - 1; dayPnl[idx] += t.pnl; } });
+  if (dayChart) dayChart.destroy();
+  const dycCtx = document.getElementById('day-chart').getContext('2d');
+  dayChart = new Chart(dycCtx, {
+    type: 'bar',
+    data: {
+      labels: days,
+      datasets: [{ data: dayPnl.map(v => parseFloat(v.toFixed(2))), backgroundColor: dayPnl.map(v => v >= 0 ? 'rgba(34,197,94,0.7)' : 'rgba(239,68,68,0.7)'), borderRadius: 4, borderWidth: 0 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#6b7280', font: { size: 11 }, autoSkip: false } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6b7280', font: { size: 10 }, callback: v => '$' + v } }
+      }
+    }
+  });
+
+  // HOUR CHART
+  const hourPnl = Array(24).fill(0);
+  trades.forEach(t => { if (t.date) { const h = new Date(t.date).getHours(); hourPnl[h] += t.pnl; } });
+  const activeHours = hourPnl.map((v, i) => ({ h: i, v: parseFloat(v.toFixed(2)) })).filter(x => x.v !== 0);
+  if (hourChart) hourChart.destroy();
+  const hCtx = document.getElementById('hour-chart').getContext('2d');
+  hourChart = new Chart(hCtx, {
+    type: 'bar',
+    data: {
+      labels: activeHours.length ? activeHours.map(x => x.h + ':00') : ['00:00'],
+      datasets: [{ data: activeHours.length ? activeHours.map(x => x.v) : [0], backgroundColor: activeHours.map(x => x.v >= 0 ? 'rgba(59,130,246,0.7)' : 'rgba(239,68,68,0.7)'), borderRadius: 4, borderWidth: 0 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#6b7280', font: { size: 10 }, maxRotation: 45 } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6b7280', font: { size: 10 }, callback: v => '$' + v } }
+      }
+    }
+  });
+}
+
+// ---- STATS PAGE ----
+function renderStats() {
+  const t = trades;
+  const wins = t.filter(x => x.pnl > 0);
+  const losses = t.filter(x => x.pnl < 0);
+  const avgWin = wins.length ? (wins.reduce((s, x) => s + x.pnl, 0) / wins.length) : 0;
+  const avgLoss = losses.length ? (losses.reduce((s, x) => s + x.pnl, 0) / losses.length) : 0;
+  const rr = avgLoss !== 0 ? Math.abs(avgWin / avgLoss).toFixed(2) : '∞';
+  const expectancy = t.length ? ((wins.length / t.length * avgWin) + (losses.length / t.length * avgLoss)).toFixed(2) : '0.00';
+  const longestWin = getLongestStreak(t, true);
+  const longestLoss = getLongestStreak(t, false);
+
+  const stats = [
+    { label: 'Avg Win', val: '+$' + avgWin.toFixed(2), color: 'var(--green)' },
+    { label: 'Avg Loss', val: '$' + avgLoss.toFixed(2), color: 'var(--red)' },
+    { label: 'Risk/Reward', val: '1:' + rr, color: 'var(--blue)' },
+    { label: 'Expectancy', val: (parseFloat(expectancy) >= 0 ? '+' : '') + '$' + expectancy, color: parseFloat(expectancy) >= 0 ? 'var(--green)' : 'var(--red)' },
+    { label: 'Streak Win', val: longestWin + ' beruntun', color: 'var(--green)' },
+    { label: 'Streak Loss', val: longestLoss + ' beruntun', color: 'var(--red)' },
+  ];
+
+  document.getElementById('main-stats').innerHTML = stats.map(s =>
+    `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
+      <span style="font-size:13px;color:var(--muted2)">${s.label}</span>
+      <span style="font-size:14px;font-weight:500;font-family:var(--mono);color:${s.color}">${s.val}</span>
+    </div>`
+  ).join('');
+
+  // PAIR STATS
+  const pairMap = {};
+  t.forEach(x => {
+    if (!pairMap[x.pair]) pairMap[x.pair] = { count: 0, pnl: 0 };
+    pairMap[x.pair].count++;
+    pairMap[x.pair].pnl += x.pnl;
+  });
+  const pairs = Object.entries(pairMap).sort((a, b) => b[1].pnl - a[1].pnl);
+  const maxPnl = pairs.length ? Math.max(...pairs.map(p => Math.abs(p[1].pnl))) : 1;
+  document.getElementById('pair-stats').innerHTML = pairs.length
+    ? pairs.map(([pair, data]) => `
+      <div class="stat-bar-row">
+        <span class="stat-bar-label">${pair}</span>
+        <div class="stat-bar-track">
+          <div class="stat-bar-fill" style="width:${Math.round(Math.abs(data.pnl)/maxPnl*100)}%;background:${data.pnl>=0?'var(--green)':'var(--red)'}"></div>
+        </div>
+        <span class="stat-bar-val" style="color:${data.pnl>=0?'var(--green)':'var(--red)'}">${data.pnl>=0?'+':''}$${data.pnl.toFixed(0)}</span>
+      </div>
+    `).join('')
+    : '<p style="font-size:13px;color:var(--muted)">Belum ada data.</p>';
+}
+
+function getLongestStreak(trades, isWin) {
+  const rev = [...trades].reverse();
+  let max = 0, cur = 0;
+  rev.forEach(t => {
+    if (isWin ? t.pnl > 0 : t.pnl < 0) { cur++; if (cur > max) max = cur; } else cur = 0;
+  });
+  return max;
+}
+
+// ---- NAV ----
+function showPage(id, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  if (el) el.classList.add('active');
+}
+
+// ---- MODAL ----
+function openModal() { document.getElementById('modal-bg').classList.add('open'); }
+function closeModal() { document.getElementById('modal-bg').classList.remove('open'); }
+document.getElementById('modal-bg').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
+
+// ---- EMOTION ----
+function selectEmotion(el, emoji) {
+  document.querySelectorAll('.emotion-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedEmotion = emoji;
+}
+
+// ---- TOAST ----
+function showToast(msg, isError = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = isError ? 'var(--red)' : 'var(--green)';
+  t.style.color = isError ? '#fff' : '#0a0a0a';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ---- EXPORT CSV ----
+function exportCSV() {
+  if (!trades.length) { showToast('Belum ada data untuk diexport!', true); return; }
+  const header = 'Tanggal,Pair,Sesi,Arah,Entry,Exit,SL,TP,Lot,PnL,Emosi,Catatan\n';
+  const rows = trades.map(t => `"${t.date}","${t.pair}","${t.session}","${t.dir}","${t.entry}","${t.exit}","${t.sl}","${t.tp}","${t.lot}","${t.pnl}","${t.emotion}","${t.note}"`).join('\n');
+  const blob = new Blob([header + rows], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'trading-journal-' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+  showToast('CSV berhasil diexport!');
+}
+
+// ---- IMPORT CSV ----
+function importCSV(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const lines = e.target.result.split('\n').slice(1).filter(l => l.trim());
+    let imported = 0;
+    lines.forEach(line => {
+      const cols = line.replace(/"/g,'').split(',');
+      if (cols.length >= 10) {
+        trades.unshift({ id: Date.now() + Math.random(), date: cols[0], pair: cols[1], session: cols[2]||'London', dir: cols[3], entry: parseFloat(cols[4])||0, exit: parseFloat(cols[5])||0, sl: parseFloat(cols[6])||0, tp: parseFloat(cols[7])||0, lot: parseFloat(cols[8])||0, pnl: parseFloat(cols[9])||0, emotion: cols[10]||'😐', note: cols[11]||'-' });
+        imported++;
+      }
+    });
+    localStorage.setItem('tj_trades', JSON.stringify(trades));
+    renderAll();
+    showToast(imported + ' trade berhasil diimport!');
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+// ---- START ----
+init();
+</script>
+</body>
+</html>
